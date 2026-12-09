@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Christmas Rewards Generator</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="xmas-theme">
+  <div class="snowflakes" aria-hidden="true">
+    <span>❄</span><span>❅</span><span>❆</span><span>❄</span><span>❅</span><span>❆</span>
+    <span>❄</span><span>❅</span><span>❆</span><span>❄</span><span>❅</span><span>❆</span>
+  </div>
+  <main class="wrap">
+    <section class="card">
+      <header class="header">
+        <div class="badge" aria-hidden="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 8h14v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8z" />
+            <path d="M12 3v18" />
+            <path d="M3 8h18" />
+            <path d="M7 3h10a2 2 0 0 1 2 2v3H5V5a2 2 0 0 1 2-2z" />
+          </svg>
+        </div>
+        <div>
+          <h1>🎄 Claim Your Christmas Reward</h1>
+          <p class="subtitle">Choose a platform to unwrap your holiday gift.</p>
+        </div>
+      </header>
+
+      <div id="screen-1">
+        <div class="option-row">
+          <button class="option-btn" id="opt-1" data-option="1" type="button">
+                        <span class="opt-text">
+              <span class="opt-title">
+                <img class="title-icon" src="Images/discord.png" alt="" aria-hidden="true" />
+                Discord Nitro
+              </span>
+            </span>
+          </button>
+          <button class="option-btn" id="opt-2" data-option="2" type="button">
+                        <span class="opt-text">
+              <span class="opt-title">
+                <img class="title-icon" src="Images/roblox.png" alt="" aria-hidden="true" />
+                Robux
+              </span>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <div id="screen-2" class="hidden">
+        <div id="choices" class="choices two"></div>
+      </div>
+
+      <div id="actions" class="actions hidden">
+        <button class="generate-btn" id="generate-btn" type="button" disabled>Start Generation</button>
+        <p class="actions-note">Select a reward to unlock the button.</p>
+      </div>
+
+      <div id="progress" class="progress hidden">
+        <div class="progress-row">
+          <div class="spinner" aria-label="Loading"></div>
+          <div class="status" id="status-text"></div>
+        </div>
+        <div class="bar" aria-hidden="true">
+          <div class="bar-fill" id="bar-fill"></div>
+        </div>
+        <div class="status-sub" id="status-sub"></div>
+      </div>
+
+      <div id="unlock" class="actions hidden" style="margin-top: 1rem; justify-content: center; text-align: center;">
+        <button class="generate-btn" id="unlock-btn" type="button">Unlock Content</button>
+      </div>
+    </section>
+
+
+
+    <footer>
+      🎄 Christmas Rewards Special Event - 2026 ❄️
+    </footer>
+  </main>
+
+  <div id="name-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="name-title">
+    <div class="modal-card">
+      <h2 id="name-title">Select your username</h2>
+      <label class="input-label" for="username-input">Username</label>
+      <input id="username-input" type="text" placeholder="Ex: wumplus" />
+      <p class="modal-status" id="modal-status"></p>
+      <div class="modal-actions">
+        <button class="ghost-btn" id="cancel-btn" type="button">Cancel</button>
+        <button class="generate-btn" id="confirm-btn" type="button">Continue</button>
+      </div>
+    </div>
+  </div>
+
+
+  <div id="offers-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="offers-title">
+    <div class="modal-card offers-card">
+      <h2 id="offers-title">Complete One Quest</h2>
+      <p class="offer-intro" id="offers-sub">Choose and complete just 1 quest below to receive your reward — if one doesn't work, try another!</p>
+      <div id="offers-list" class="offers-list"></div>
+      <div class="offers-footer">
+        <button class="offers-refresh" id="offers-refresh" type="button" aria-label="Refresh quests" title="Refresh">&#8635;</button>
+        <button class="offers-close" id="offers-close" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="offers.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
+
+
