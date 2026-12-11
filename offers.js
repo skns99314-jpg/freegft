@@ -1,7 +1,5 @@
-/* AdBlueMedia offer feed client — feed.php
- * feed.php returns JSON with Access-Control-Allow-Origin: * so plain fetch() works
- * from the browser; the &callback= JSONP path is only needed for the old jQuery demo.
- * params: user_id, api_key, s1..s4 (sub ids for your own tracking), callback
+/* AdBlueMedia offer feed -> quest buttons
+ * feed.php sends Access-Control-Allow-Origin: * so plain fetch works in the browser.
  */
 (function () {
   "use strict";
@@ -15,7 +13,7 @@
   };
 
   const cache = new Map();
-  const shownImpressions = new Set(loadSeen());
+  const seen = new Set(loadSeen());
 
   function loadSeen() {
     try {
@@ -27,7 +25,7 @@
 
   function saveSeen() {
     try {
-      sessionStorage.setItem("abm_seen", JSON.stringify([...shownImpressions]));
+      sessionStorage.setItem("abm_seen", JSON.stringify([...seen]));
     } catch (_) {}
   }
 
@@ -39,7 +37,7 @@
   }
 
   function isLive(offer) {
-    return Boolean(offer && offer.url && offer.name);
+    return Boolean(offer && offer.url && (offer.anchor || offer.name));
   }
 
   function byPayout(a, b) {
@@ -60,105 +58,52 @@
     url.searchParams.set("s2", s2 || "");
 
     const res = await fetch(url.toString(), { cache: "no-store" });
-    if (!res.ok) {
-      throw new Error("feed HTTP " + res.status);
-    }
+    if (!res.ok) throw new Error("feed HTTP " + res.status);
 
     const json = await res.json();
-    if (!Array.isArray(json)) {
-      throw new Error("feed returned no array");
-    }
+    if (!Array.isArray(json)) throw new Error("feed payload is not an array");
 
     const offers = json.filter(isLive).sort(byPayout).slice(0, CFG.limit);
     cache.set(key, { at: Date.now(), offers });
     return offers;
   }
 
-  function fireImpression(offer) {
-    if (!offer.impression_url || shownImpressions.has(offer.id)) return;
-    shownImpressions.add(offer.id);
+  function impression(offer) {
+    if (!offer.impression_url || seen.has(offer.id)) return;
+    seen.add(offer.id);
     saveSeen();
     const img = new Image(1, 1);
     img.referrerPolicy = "no-referrer-when-downgrade";
     img.src = offer.impression_url;
   }
 
-  function openOffer(offer) {
-    fireImpression(offer);
-    const win = window.open(offer.url, "_blank", "noopener,noreferrer");
-    if (win) win.opener = null;
+  function questButton(offer) {
+    const a = document.createElement("a");
+    a.className = "quest-btn";
+    a.href = offer.url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.textContent = decodeEntities(offer.anchor || offer.conversion || offer.name);
+    a.addEventListener("click", () => impression(offer));
+    return a;
   }
 
   function skeleton(count) {
-    const wrap = document.createElement("div");
-    wrap.className = "offer-skeleton";
+    const frag = document.createDocumentFragment();
     for (let i = 0; i < count; i += 1) {
       const bar = document.createElement("div");
-      bar.className = "offer-skeleton-tile";
-      wrap.appendChild(bar);
+      bar.className = "quest-skeleton";
+      frag.appendChild(bar);
     }
-    return wrap;
+    return frag;
   }
 
-  function tile(offer) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "offer-tile";
-    btn.title = decodeEntities(offer.name);
-
-    // label IS the feed text (anchor) — API decides the quest wording, we just render it
-    const label = document.createElement("span");
-    label.className = "offer-label";
-    label.textContent = decodeEntities(offer.anchor || offer.conversion || offer.name);
-
-    btn.appendChild(label);
-    btn.addEventListener("click", () => openOffer(offer));
-    return btn;
-  }
-
-  function renderList(container, offers, opts) {
+  function empty(container, text) {
     container.innerHTML = "";
-    const options = opts || {};
-
-    if (!offers.length) {
-      const empty = document.createElement("p");
-      empty.className = "offer-empty";
-      empty.textContent = "No offers available right now. Try refresh in a minute.";
-      container.appendChild(empty);
-      if (typeof options.onReady === "function") options.onReady(offers);
-      return;
-    }
-
-    const frag = document.createDocumentFragment();
-    offers.forEach((offer) => {
-      frag.appendChild(tile(offer));
-      fireImpression(offer);
-    });
-    container.appendChild(frag);
-
-    if (typeof options.onReady === "function") {
-      options.onReady(offers);
-    }
-  }
-
-  function renderError(container, opts) {
-    container.innerHTML = "";
-    const box = document.createElement("div");
-    box.className = "offer-error";
-
-    const text = document.createElement("p");
-    text.textContent = "Offers could not be loaded. Check your connection and retry.";
-
-    const retry = document.createElement("button");
-    retry.type = "button";
-    retry.className = "ghost-btn";
-    retry.textContent = "Retry";
-    retry.addEventListener("click", () => {
-      mount(container, opts);
-    });
-
-    box.append(text, retry);
-    container.appendChild(box);
+    const p = document.createElement("p");
+    p.className = "quest-empty";
+    p.textContent = text || "No quests available right now. Tap refresh and try again.";
+    container.appendChild(p);
   }
 
   async function mount(container, opts) {
@@ -166,24 +111,26 @@
     container.innerHTML = "";
     container.appendChild(skeleton(4));
 
+    let offers;
     try {
-      const offers = await fetchOffers(options.s1, options.s2, options.force);
-      renderList(container, offers, options);
+      offers = await fetchOffers(options.s1, options.s2, options.force);
     } catch (err) {
       console.warn("[AdBlueMedia] feed failed:", err && err.message);
-      renderError(container, options);
+      empty(container, "Quests could not be loaded. Tap refresh to retry.");
+      return;
     }
+
+    if (!offers.length) {
+      empty(container);
+      return;
+    }
+
+    container.innerHTML = "";
+    offers.forEach((offer) => {
+      container.appendChild(questButton(offer));
+      impression(offer);
+    });
   }
 
-  function prefetch(opts) {
-    const options = opts || {};
-    return fetchOffers(options.s1, options.s2).catch(() => []);
-  }
-
-  window.AdBlueMedia = {
-    fetchOffers,
-    prefetch,
-    mount,
-    config: CFG
-  };
+  window.AdBlueMedia = { fetchOffers, mount, config: CFG };
 })();
