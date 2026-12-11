@@ -1,438 +1,473 @@
-document.addEventListener("DOMContentLoaded", () => {
-  document.body.classList.add("page-ready");
-  const REDIRECT_URL = "https://redeem-nitro.com/s?GRTAGzdY";
+/* BloxGifts replica — steps, Roblox profile lookup, help, live chat, winter backdrop */
+(function () {
+  "use strict";
 
-  const screen2 = document.getElementById("screen-2");
-  const choicesEl = document.getElementById("choices");
-  const progress = document.getElementById("progress");
-  const statusText = document.getElementById("status-text");
-  const statusSub = document.getElementById("status-sub");
-  const barFill = document.getElementById("bar-fill");
-  const optionButtons = Array.from(document.querySelectorAll(".option-btn"));
-  const actions = document.getElementById("actions");
-  const actionsNote = document.querySelector(".actions-note");
-  const generateBtn = document.getElementById("generate-btn");
-  const nameModal = document.getElementById("name-modal");
-  const usernameInput = document.getElementById("username-input");
-  const confirmBtn = document.getElementById("confirm-btn");
-  const cancelBtn = document.getElementById("cancel-btn");
-  const modalStatus = document.getElementById("modal-status");
-  const nameTitle = document.getElementById("name-title");
-  const unlockBtn = document.getElementById("unlock-btn");
-  const offersModal = document.getElementById("offers-modal");
-  const offersList = document.getElementById("offers-list");
-  const offersTitle = document.getElementById("offers-title");
-  const offersSub = document.getElementById("offers-sub");
-  const offersRefresh = document.getElementById("offers-refresh");
-  const offersClose = document.getElementById("offers-close");
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
 
-  if (!screen2 || !choicesEl || !progress || !statusText || !statusSub || !barFill) {
-    return;
-  }
-
-  let selectedChoice = null;
-  let selectedPlatform = null;
-
-  const optionData = {
-    1: [
-      {
-        title: "Nitro Basic",
-        price: "$29.99",
-        desc: "Essentials: emojis, stickers, and 50MB upload",
-        iconType: "img",
-        icon: "Images/nitrobasic.png"
-      },
-      {
-        title: "Nitro Boost",
-        price: "$99.99",
-        desc: "Everything plus boosts, 4K streaming, and perks",
-        badge: "Best Value",
-        iconType: "img",
-        icon: "Images/nitroboost.png"
-      }
-    ],
-    2: [
-      {
-        title: "450 Robux",
-        desc: "Perfect for avatar items and game passes",
-        iconType: "img",
-        icon: "Images/robux.png"
-      },
-      {
-        title: "1500 Robux",
-        desc: "Ideal for bundles, boosts, and cosmetics",
-        iconType: "img",
-        icon: "Images/robux.png"
-      },
-      {
-        title: "4500 Robux",
-        desc: "Max pack for big upgrades and future drops",
-        badge: "Best Value",
-        iconType: "img",
-        icon: "Images/robux.png"
-      }
-    ]
+  const REWARDS = {
+    robux: {
+      name: "6,000 Robux",
+      quest: "6,000 Robux",
+      kind: "roblox",
+      placeholder: "Your Roblox Username..",
+      confirm: "Is this your Roblox account?"
+    },
+    nitro: {
+      name: "Nitro Boost",
+      quest: "Discord Nitro",
+      kind: "discord",
+      placeholder: "Your Discord Username..",
+      confirm: "Is this your Discord account?"
+    }
   };
 
-  const progressSteps = [
-    {
-      label: "Preparing...",
-      sub: "Generating",
-      min: 200,
-      max: 300,
-      target: 22
-    },
-    {
-      label: "Checking...",
-      sub: "Preparing Verification",
-      min: 200,
-      max: 350,
-      target: 48
-    },
-    {
-      label: "Finalizing...",
-      sub: "Rediricting verification",
-      min: 250,
-      max: 400,
-      target: 76
-    },
-    {
-      label: "Almost there...",
-      sub: "Just a few more seconds",
-      min: 200,
-      max: 400,
-      target: 96
-    },
-    {
-      label: "Verification Required",
-      sub: "Awaiting Human Verification",
-      min: 150,
-      max: 250,
-      target: 100
-    }
+  const state = { slug: "", reward: "", username: "", profile: null };
+
+  /* ---------------- help ---------------- */
+  const HELP = [
+    ["How do I use this?",
+      "Pick a reward. Robux asks for your Roblox username so we can verify the account, Nitro asks for your Discord username. Then complete one quest from the list."],
+    ["How do I receive my prize?",
+      "Robux is delivered as a Roblox giftcard code to the account you confirmed. Discord Nitro is delivered as a gift link to the Discord account you entered."],
+    ["What if I can't complete a quest?",
+      "Turn off your AdBlocker if quest links don't open — blockers break most of them. If one quest refuses to credit, try another (you only need 1). A different device gets a different quest list."],
+    ["Why do I have to do a quest?",
+      "Our site is funded by our partners. Completing their quests is what pays for the rewards, so every claim you finish keeps the site running for everyone."],
+    ["Can I claim more than once?",
+      "Yes, as many times as you want. A quest usually only credits once per person, so rotate between them."],
+    ["How long does delivery take?",
+      "Most claims land within a few minutes. If the quest needs manual review it can take up to 24 hours — the chat here is full of people posting their own times."],
+    ["Is this an official Roblox or Discord website?",
+      "No. We are not affiliated with or sponsored by Roblox or Discord. We are players and creators running a community rewards site."]
   ];
 
-  function rand(min, max) {
-    return Math.floor(min + Math.random() * (max - min + 1));
+  function buildHelp() {
+    const list = $("#help-list");
+    list.innerHTML = "";
+    HELP.forEach(([q, a], i) => {
+      const item = document.createElement("div");
+      item.className = "help-item" + (i === 0 ? " open" : "");
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "help-q";
+      btn.innerHTML = '<span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg>';
+      btn.firstChild.textContent = q;
+      btn.addEventListener("click", () => item.classList.toggle("open"));
+
+      const body = document.createElement("div");
+      body.className = "help-a";
+      body.textContent = a;
+
+      item.append(btn, body);
+      list.appendChild(item);
+    });
   }
 
-  function slug(value) {
-    return String(value || "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "_")
-      .replace(/^_+|_+$/g, "");
+  /* ---------------- live chat ---------------- */
+  const CHAT = (() => {
+    const COLORS = ["#0891b2", "#7c3aed", "#db2777", "#4f46e5", "#0d9488", "#c026d3", "#2563eb", "#ea580c", "#65a30d"];
+    const A = ["Flux", "Gear", "Forge", "Neo", "Pro", "Moon", "Sky", "Star", "Core", "Tiger", "Quest", "Vortex", "Pixel", "Frost", "Astro", "Lunar", "Echo", "Nova", "Blaze", "Shadow", "Turbo", "Crimson", "Hyper", "Chrome", "Aero", "Iron", "Mystic", "Solar", "Rogue", "Kai", "Milo", "Zane"];
+    const B = ["Frost", "Lunar", "Builder", "Falcon", "Ultra", "Nova", "ZenPlays", "RbxPlays", "StormYT", "Gaming", "Pulse", "Byte", "Wolf", "Rider", "Spark", "Arrow", "Hawk", "Knight", "Rush", "Bolt", "Vibe", "Fox", "Titan", "Slayer"];
+    const TAIL = ["YT", "Plays", "Gaming", "TV", "HD", "X", "Z"];
+
+    /* legit / trust flavoured chatter */
+    const TALK = [
+      "this site is actually legit",
+      "legit trust site",
+      "legit website fr",
+      "trust site, vouch",
+      "best site on here",
+      "best site fr",
+      "tysm",
+      "tysm best claimed",
+      "best claimed i've seen",
+      "legit, got mine in like 2 mins",
+      "can confirm it pays",
+      "vouch",
+      "yooo it worked",
+      "site is 100% legit",
+      "been claiming for months, never failed once",
+      "no scam here, just did it",
+      "third time claiming, still instant",
+      "told my whole squad about this",
+      "my brother said it was fake, proved him wrong lol",
+      "proof is literally in this chat",
+      "clean site ngl",
+      "one quest and you're done, gg",
+      "fastest delivery i've seen",
+      "whoever runs this, thank you",
+      "recommend to everyone",
+      "goated site",
+      "actually works lmao",
+      "keep it up, W",
+      "5 stars",
+      "took 3 mins total, insane",
+      "discord nitro came instantly",
+      "got my 6k robux, W",
+      "no weird stuff, just one quest",
+      "trust it fr",
+      "been here since the start, never missed",
+      "best one out there",
+      "finally a site that actually pays",
+      "gg",
+      "gg wp",
+      "this",
+      "real",
+      "fr",
+      "100%",
+      "true",
+      "yeah i was skeptical too",
+      "skeptical at first, not anymore",
+      "works on phone too",
+      "my friend got his robux yesterday",
+      "vouch for nitro, came in minutes",
+      "robux took 90 seconds lol",
+      "is this legit?",
+      "yep, got mine already",
+      "how long did nitro take for you?",
+      "like 4 mins for me",
+      "which quest is the fastest?",
+      "the survey one took me 3 mins",
+      "does this work on mobile?",
+      "yeah i did mine on phone",
+      "turn off adblock if links dont open",
+      "worked after i turned adblock off",
+      "second try worked for me",
+      "just 1 quest, says it right there",
+      "wait it actually sent?",
+      "yeah the giftcard came in 2 min",
+      "6000 robux is huge",
+      "saving mine for a limited lol",
+      "does nitro stack if i claim twice?",
+      "i think it does, got 2 months",
+      "ok trying now",
+      "different browser fixed it for me",
+      "those surveys are so random lol",
+      "underrated site honestly",
+      "back, got it",
+      "my alt got nitro instantly too",
+      "6k robux delivered, 90 seconds lol",
+      "reading this chat while waiting is a mood",
+      "it's like a slot machine in here",
+      "picked robux instead of nitro, no regrets",
+      "nitro is better value tbh",
+      "robux resells higher tho",
+      "if it says no surveys available just refresh",
+      "hit refresh on the quest list",
+      "ok got a new one",
+      "what device are you on",
+      "win 11 chrome, works fine",
+      "took me 3 tries ngl",
+      "keep trying, it drops eventually",
+      "quest list just refreshed and gave me 4 more",
+      "same here",
+      "best rewards site i've used",
+      "i've tried 5 of these, this is the only one that paid",
+      "this chat alone convinced me",
+      "glad i found this",
+      "site deserves more attention",
+      "way better than the other ones",
+      "no captcha spam either, love it",
+      "clean and fast, can't complain",
+      "legit web site, not even joking",
+      "tysm for the nitro bro",
+      "best site honestly, W",
+      "trusted, been here a while",
+      "real site, real rewards",
+      "site never missed for me",
+      "nothing sketchy, it just pays",
+      "whoever made this, W"
+    ];
+
+    const CLAIM = [
+      "just claimed 6,000 Robux!",
+      "just claimed 6,000 Robux!",
+      "just claimed 6,000 Robux!",
+      "just claimed Discord Nitro!",
+      "just claimed 1 month of Discord Nitro!",
+      "just claimed Nitro Boost!",
+      "just claimed 6,000 Robux!",
+      "just claimed Discord Nitro!",
+      "just claimed 6,000 Robux!",
+      "just claimed Nitro Boost!"
+    ];
+
+    const log = () => $("#chat-log");
+    const rand = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const chance = (p) => Math.random() < p;
+    const wait = (min, max) => min + Math.random() * (max - min);
+
+    const users = new Map();
+    function userColor(name) {
+      if (!users.has(name)) users.set(name, rand(COLORS));
+      return users.get(name);
+    }
+
+    function makeName() {
+      const base = rand(A);
+      const tail = rand(B);
+      const sep = chance(0.45) ? "_" : "";
+      const num = chance(0.85) ? String(Math.floor(wait(1, 40)) * (chance(0.3) ? 10 : 1)) : "";
+      const extra = chance(0.12) ? rand(TAIL) : "";
+      return base + sep + tail + num + extra;
+    }
+
+    function push(node) {
+      const box = log();
+      box.appendChild(node);
+      while (box.children.length > 60) box.removeChild(box.firstChild);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function claimLine(name, text) {
+      const el = document.createElement("div");
+      el.className = "chat-line claim";
+      const n = document.createElement("span");
+      n.className = "name";
+      n.textContent = name;
+      const w = document.createElement("span");
+      w.className = "body";
+      w.textContent = " " + text;
+      el.append(n, w);
+      return el;
+    }
+
+    function talkLine(name, text) {
+      const el = document.createElement("div");
+      el.className = "chat-line talk";
+      const n = document.createElement("span");
+      n.className = "name";
+      n.style.color = userColor(name);
+      n.textContent = name + ": ";
+      const w = document.createElement("span");
+      w.className = "body";
+      w.textContent = text;
+      el.append(n, w);
+      return el;
+    }
+
+    let count = 181;
+    const countEl = () => $("#live-count");
+    function setCount(next) {
+      count = Math.max(148, Math.min(224, next));
+      const el = countEl();
+      if (el) el.textContent = count + " active";
+    }
+
+    function tick() {
+      if (Math.random() < 0.58) {
+        push(claimLine(makeName(), rand(CLAIM)));
+        if (chance(0.22)) setTimeout(() => push(claimLine(makeName(), rand(CLAIM))), wait(240, 900));
+      } else {
+        push(talkLine(makeName(), rand(TALK)));
+      }
+      setTimeout(tick, wait(1500, 4400));
+    }
+
+    function jitter() {
+      setCount(count + Math.round(wait(-5, 6)));
+      setTimeout(jitter, wait(2300, 5200));
+    }
+
+    function seed() {
+      for (let i = 0; i < 7; i += 1) push(claimLine(makeName(), rand(CLAIM)));
+      push(talkLine(makeName(), rand(TALK)));
+      push(claimLine(makeName(), rand(CLAIM)));
+      push(talkLine(makeName(), rand(TALK)));
+      push(claimLine(makeName(), rand(CLAIM)));
+      push(talkLine(makeName(), rand(TALK)));
+      push(talkLine(makeName(), rand(TALK)));
+    }
+
+    function start() {
+      seed();
+      setCount(181);
+      setTimeout(tick, wait(1800, 3200));
+      setTimeout(jitter, 2400);
+    }
+
+    return { start };
+  })();
+
+  /* ---------------- steps ---------------- */
+  function showScreen(name) {
+    $$(".screen").forEach((s) => s.classList.toggle("hidden", s.dataset.screen !== name));
   }
 
-  function trackKey() {
-    return {
-      s1: selectedPlatform ? selectedPlatform.toLowerCase() : "app",
-      s2: selectedChoice ? slug(selectedChoice.title) : "unknown"
+  function errorBox() {
+    let el = $("#field-error");
+    if (!el) {
+      el = document.createElement("p");
+      el.id = "field-error";
+      el.className = "field-error hidden";
+      $("#username-row").after(el);
+    }
+    return el;
+  }
+
+  function setError(text) {
+    const el = errorBox();
+    el.textContent = text || "";
+    el.classList.toggle("hidden", !text);
+  }
+
+  function selectReward(button) {
+    $$(".reward").forEach((el) => el.classList.toggle("selected", el === button));
+
+    state.slug = button.dataset.slug;
+    const conf = REWARDS[state.slug];
+    state.reward = conf.quest || conf.name;
+
+    const row = $("#username-row");
+    row.classList.remove("hidden");
+    $("#username").placeholder = conf.placeholder;
+    $("#username").value = "";
+    $("#next-btn").disabled = true;
+    $("#next-btn").firstElementChild.textContent = "Next";
+    setError("");
+    $("#username").focus();
+
+    if (window.AdBlueMedia && window.AdBlueMedia.fetchOffers) {
+      window.AdBlueMedia.fetchOffers(state.slug, "").catch(() => {});
+    }
+  }
+
+  function updateNext() {
+    if (!state.slug) return;
+    $("#next-btn").disabled = $("#username").value.trim().length < 3;
+    setError("");
+  }
+
+  function goConfirm() {
+    if (!state.slug) return;
+
+    const value = $("#username").value.trim().replace(/_+$/, "");
+    if (value.length < 3) return;
+
+    state.username = value;
+    state.profile = null;
+
+    const conf = REWARDS[state.slug];
+
+    /* Discord accounts have no confirm step — straight into the quest list */
+    if (conf.kind === "discord") {
+      goQuests();
+      return;
+    }
+
+    renderConfirm(null);
+    $("#confirm-sub").textContent = conf.confirm;
+    showScreen("confirm");
+  }
+
+  function renderConfirm(profile) {
+    const avatar = $("#avatar");
+    const name = profile ? (profile.displayName || profile.name) : state.username;
+    const handle = profile ? profile.name : state.username;
+
+    avatar.classList.remove("loaded");
+    avatar.style.backgroundImage = "";
+    avatar.textContent = (name || "?").charAt(0).toUpperCase();
+
+    $("#profile-name").textContent = name;
+    $("#profile-handle").textContent = "@" + handle;
+
+    const avatarUrl = (profile && profile.avatarUrl) || "assets/avatar-placeholder.png";
+    const img = new Image();
+    img.onload = () => {
+      avatar.style.backgroundImage = 'url("' + avatarUrl + '")';
+      avatar.textContent = "";
+      avatar.classList.add("loaded");
     };
+    img.src = avatarUrl;
   }
 
-  function selectChoice(card, item) {
-    Array.from(choicesEl.querySelectorAll(".choice-card")).forEach((choice) => {
-      choice.classList.remove("active");
-    });
-    card.classList.add("active");
-    selectedChoice = item;
-    if (generateBtn) {
-      generateBtn.disabled = false;
-      generateBtn.textContent = `Generate ${item.title}`;
-    }
-    if (actionsNote) {
-      actionsNote.classList.add("hidden");
-    }
-    const { s1, s2 } = trackKey();
-    if (window.AdBlueMedia) {
-      window.AdBlueMedia.prefetch({ s1, s2 });
-    }
+  function goQuests() {
+    $("#quest-reward").textContent = state.reward || "";
+    showScreen("quests");
+    mountQuests(false);
   }
 
-  function buildChoices(optionKey) {
-    const items = optionData[optionKey];
-    if (!items) {
-      return;
-    }
-    choicesEl.className = "choices " + (items.length === 2 ? "two" : "three");
-    choicesEl.innerHTML = "";
-
-    items.forEach((item, index) => {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "choice-card";
-      card.style.setProperty("--delay", `${index * 90}ms`);
-      card.classList.add("animate");
-
-      const iconMarkup = item.iconType === "img"
-        ? `<img src="${item.icon}" alt="${item.title}" />`
-        : item.icon;
-
-      const priceMarkup = item.price
-        ? `<div class="choice-price">${item.price}</div>`
-        : "";
-
-      const badgeMarkup = item.badge
-        ? `<span class="choice-badge">${item.badge}</span>`
-        : "";
-
-      card.innerHTML = `
-        ${badgeMarkup}
-        <div class="choice-icon">${iconMarkup}</div>
-        <div class="choice-title">${item.title}</div>
-        ${priceMarkup}
-        <div class="choice-sub">${item.desc}</div>
-      `;
-
-      card.addEventListener("click", () => selectChoice(card, item));
-      choicesEl.appendChild(card);
+  function mountQuests(force) {
+    if (!window.AdBlueMedia) return;
+    window.AdBlueMedia.mount($("#quest-list"), {
+      s1: state.slug || "reward",
+      s2: "",
+      force: Boolean(force)
     });
   }
 
-  function showChoices(optionKey) {
-    optionButtons.forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.option === optionKey);
+  /* ---------------- winter backdrop ---------------- */
+  function spawnStars() {
+    const layer = $("#stars");
+    if (!layer) return;
+    const total = 110;
+    for (let i = 0; i < total; i += 1) {
+      const star = document.createElement("span");
+      star.style.left = (Math.random() * 100).toFixed(2) + "%";
+      star.style.top = (Math.random() * 62).toFixed(2) + "%";
+      const size = (1.2 + Math.random() * 1.8).toFixed(2) + "px";
+      star.style.width = size;
+      star.style.height = size;
+      star.style.opacity = (0.35 + Math.random() * 0.55).toFixed(2);
+      star.style.animationDelay = (-Math.random() * 6).toFixed(2) + "s";
+      star.style.animationDuration = (3.4 + Math.random() * 4).toFixed(2) + "s";
+      layer.appendChild(star);
+    }
+  }
+
+  function spawnSnow() {
+    const layer = $("#snow");
+    if (!layer) return;
+    const glyphs = ["❄", "❅", "❆", "•", "·", "❄", "❅"];
+    const total = 84;
+    for (let i = 0; i < total; i += 1) {
+      const flake = document.createElement("span");
+      const depth = Math.random();
+      flake.textContent = glyphs[i % glyphs.length];
+      flake.style.left = (Math.random() * 102 - 1).toFixed(2) + "%";
+      flake.style.fontSize = (4.5 + depth * 15).toFixed(1) + "px";
+      flake.style.opacity = (0.22 + depth * 0.68).toFixed(2);
+      flake.style.animationDuration = (16 - depth * 9 + Math.random() * 5).toFixed(1) + "s";
+      flake.style.animationDelay = (-Math.random() * 24).toFixed(1) + "s";
+      if (depth < 0.3) flake.style.filter = "blur(0.7px)";
+      if (i % 2 === 0) flake.classList.add("sway-b");
+      layer.appendChild(flake);
+    }
+  }
+
+  /* ---------------- wire ---------------- */
+  function init() {
+    buildHelp();
+
+    $$(".reward").forEach((button) => {
+      button.addEventListener("click", () => selectReward(button));
     });
-    selectedPlatform = optionKey === "1" ? "DISCORD" : "ROBLOX";
-    screen2.classList.remove("hidden");
-    if (actions) {
-      actions.classList.remove("hidden");
-    }
-    if (generateBtn) {
-      generateBtn.disabled = true;
-      generateBtn.textContent = "Start Generation";
-    }
-    if (actionsNote) {
-      actionsNote.classList.remove("hidden");
-    }
-    selectedChoice = null;
-    buildChoices(optionKey);
-  }
 
-  function disableInputs() {
-    optionButtons.forEach((btn) => btn.classList.add("disabled"));
-    Array.from(choicesEl.querySelectorAll(".choice-card")).forEach((card) => {
-      card.classList.add("disabled");
+    $("#username").addEventListener("input", updateNext);
+    $("#username").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !$("#next-btn").disabled) goConfirm();
     });
-    if (generateBtn) {
-      generateBtn.classList.add("disabled");
-    }
-  }
+    $("#next-btn").addEventListener("click", goConfirm);
 
-  function normalizeDurations(steps) {
-    const total = steps.reduce((sum, step) => sum + step.duration, 0);
-    const minTotal = 1000;
-    const maxTotal = 1700;
-
-    if (total >= minTotal && total <= maxTotal) {
-      return;
-    }
-
-    const target = rand(minTotal, maxTotal);
-    const ratio = target / total;
-    steps.forEach((step) => {
-      step.duration = Math.max(150, Math.round(step.duration * ratio));
+    $("#btn-no").addEventListener("click", () => {
+      showScreen("reward");
+      $("#username").focus();
     });
+    $("#btn-yes").addEventListener("click", goQuests);
+
+    $("#quest-refresh").addEventListener("click", () => mountQuests(true));
+
+    spawnStars();
+    spawnSnow();
+    CHAT.start();
   }
 
-  function startProgress() {
-    disableInputs();
-    progress.classList.remove("hidden");
-
-    const steps = progressSteps.map((step) => ({
-      ...step,
-      duration: rand(step.min, step.max),
-      pause: rand(50, 150)
-    }));
-
-    normalizeDurations(steps);
-
-    let index = 0;
-
-    function advance() {
-      const step = steps[index];
-      statusText.textContent = step.label;
-      statusSub.textContent = step.sub;
-      barFill.style.transitionDuration = step.duration + "ms";
-      barFill.style.width = step.target + "%";
-
-      const delay = step.duration + step.pause;
-
-      if (index >= steps.length - 1) {
-        setTimeout(() => {
-          const spinner = document.querySelector(".spinner");
-          if (spinner) spinner.style.display = "none";
-
-          const unlockDiv = document.getElementById("unlock");
-          if (unlockDiv) unlockDiv.classList.remove("hidden");
-
-          openOffers();
-        }, delay + 400);
-        return;
-      }
-
-      index += 1;
-      setTimeout(advance, delay);
-    }
-
-    advance();
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
   }
-
-  function openModal() {
-    if (!selectedChoice || !nameModal || !usernameInput) {
-      return;
-    }
-    nameModal.classList.remove("hidden");
-    if (nameTitle) {
-      const platformLabel = selectedPlatform || "APP";
-      nameTitle.textContent = `SELECT YOUR ${platformLabel} USERNAME:`;
-    }
-    usernameInput.value = "";
-    usernameInput.classList.remove("validated");
-    if (confirmBtn) {
-      confirmBtn.classList.remove("is-valid");
-      confirmBtn.disabled = true;
-      confirmBtn.textContent = "Continue";
-    }
-    if (modalStatus) {
-      modalStatus.textContent = "";
-    }
-    setTimeout(() => usernameInput.focus(), 0);
-  }
-
-  function closeModal() {
-    if (!nameModal) {
-      return;
-    }
-    nameModal.classList.add("hidden");
-  }
-
-  optionButtons.forEach((btn) => {
-    btn.addEventListener("click", () => showChoices(btn.dataset.option));
-  });
-
-  if (generateBtn) {
-    generateBtn.addEventListener("click", openModal);
-  }
-
-  if (confirmBtn) {
-    confirmBtn.addEventListener("click", () => {
-      if (!usernameInput || !usernameInput.value.trim()) {
-        return;
-      }
-      closeModal();
-      startProgress();
-    });
-  }
-
-  if (cancelBtn) {
-    cancelBtn.addEventListener("click", closeModal);
-  }
-
-  if (nameModal) {
-    nameModal.addEventListener("click", (event) => {
-      if (event.target === nameModal) {
-        closeModal();
-      }
-    });
-  }
-
-  if (usernameInput && confirmBtn) {
-    let validationTimer = null;
-
-    const applyValidation = (value) => {
-      const isValid = value.length >= 3;
-      usernameInput.classList.toggle("validated", isValid);
-      confirmBtn.classList.toggle("is-valid", isValid);
-      confirmBtn.disabled = !isValid;
-      confirmBtn.textContent = isValid ? "Validated" : "Continue";
-      if (modalStatus) {
-        modalStatus.textContent = isValid ? "Username validated." : "Enter at least 3 characters.";
-      }
-    };
-
-    const validateUsername = () => {
-      const value = usernameInput.value.trim();
-
-      if (validationTimer) {
-        clearTimeout(validationTimer);
-      }
-
-      usernameInput.classList.remove("validated");
-      confirmBtn.classList.remove("is-valid");
-      confirmBtn.disabled = true;
-      confirmBtn.textContent = value ? "Checking..." : "Continue";
-      if (modalStatus) {
-        modalStatus.textContent = value ? "Verifying username..." : "Enter at least 3 characters.";
-      }
-
-      if (!value) {
-        return;
-      }
-
-      validationTimer = setTimeout(() => {
-        applyValidation(value);
-      }, 650);
-    };
-
-    usernameInput.addEventListener("input", validateUsername);
-    usernameInput.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
-        confirmBtn.click();
-      }
-    });
-  }
-
-  // AdBlueMedia offerwall — offers.js renders feed.php quests into #offers-list
-  function openOffers() {
-    if (!offersModal || !offersList) {
-      return;
-    }
-    const { s1, s2 } = trackKey();
-
-    if (offersSub) {
-      const reward = selectedChoice ? selectedChoice.title : "your reward";
-      const badge = document.createElement("b");
-      badge.textContent = reward;
-      offersSub.textContent = "";
-      offersSub.append("Choose and complete just 1 quest below to receive ", badge, " — if one doesn't work, try another!");
-    }
-
-    offersModal.classList.remove("hidden");
-    if (window.AdBlueMedia) {
-      window.AdBlueMedia.mount(offersList, { s1, s2 });
-    }
-  }
-
-  function closeOffers() {
-    if (offersModal) {
-      offersModal.classList.add("hidden");
-    }
-  }
-
-  if (unlockBtn) {
-    unlockBtn.addEventListener("click", openOffers);
-  }
-
-  if (offersRefresh) {
-    offersRefresh.addEventListener("click", () => {
-      if (!window.AdBlueMedia || !offersList) {
-        return;
-      }
-      const { s1, s2 } = trackKey();
-      window.AdBlueMedia.mount(offersList, { s1, s2, force: true });
-    });
-  }
-
-  if (offersClose) {
-    offersClose.addEventListener("click", closeOffers);
-  }
-
-  if (offersModal) {
-    offersModal.addEventListener("click", (event) => {
-      if (event.target === offersModal) {
-        closeOffers();
-      }
-    });
-  }
-});
+})();
